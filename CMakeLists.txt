@@ -275,8 +275,12 @@ if (NOT(IOS OR ANDROID))
   set(TIFF_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/libtiff/libtiff")
 endif()
 
-## libjpeg-turbo
-include(3rdparty/libjpeg-turbo/libjpeg-turbo.cmake)
+if (NOT(IOS OR ANDROID))
+  ## libjpeg-turbo
+  ## モバイル向けはテクスチャ圧縮の実装をダミーに置き換えており（src/texture/CMakeLists.txt）、
+  ## libjpeg-turbo を参照しないためビルド対象から外します。
+  include(3rdparty/libjpeg-turbo/libjpeg-turbo.cmake)
+endif()
 
 
 ## libpng
