@@ -56,7 +56,8 @@ jobs:
         os: [macos-14, ubuntu-latest]
         compile-sdk: [33]
         build-tools: [30.0.3]
-        ndk-version: [23.1.7779620]
+        # Android 15以降の16KBページサイズ端末に対応するため、16KBアラインメントが既定で有効なNDK r28を使用します。
+        ndk-version: [28.2.13676358]
 
     steps:
       - uses: actions/checkout@v4
@@ -74,6 +75,29 @@ jobs:
         uses: ./.github/actions/upload-mobile-dlls
         with:
           shell_type: ${{ (runner.os == 'Windows' && 'powershell') || 'bash' }}
+
+      # Android 15以降の16KBページサイズ端末で読み込めるよう、libplateau.so の LOAD セグメントが
+      # 16KB境界にアラインメントされていることを確認します。
+      - name: Verify Android 16KB page alignment
+        if: runner.os == 'Linux'
+        run: |
+          SO="out/build/x64-Release/src/libplateau.so"
+          READELF="$PWD/ndk/${{ matrix.ndk-version }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          count=0
+          status=0
+          for align in $("$READELF" -lW "$SO" | awk '$1 == "LOAD" { print $NF }'); do
+            count=$((count + 1))
+            echo "LOAD segment align: $align"
+            if (( align < 16384 || align % 16384 != 0 )); then
+              echo "::error::libplateau.so has a LOAD segment that is not 16KB aligned ($align)."
+              status=1
+            fi
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Could not read any LOAD segment from $SO."
+            exit 1
+          fi
+          exit $status
 
   # 3つ目のジョブです。
   # OSごとのアーティファクトを1つにまとめます。
